@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🥦 Pemesanan Sayur - Data Anda</title>
+  <style>
+    :root {
+      --primary: #2e7d32;
+      --light: #f8fff8;
+      --white: #ffffff;
+      --border: #e0e0e0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--light);
+      margin: 0;
+      padding: 15px;
+      color: #333;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: var(--white);
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+    header {
+      background: var(--primary);
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+    .info-pemesan {
+      padding: 15px;
+      background: #f0f9f0;
+      border-bottom: 1px solid var(--border);
+    }
+    .info-pemesan input {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+    .search-box {
+      padding: 15px;
+      border-bottom: 1px solid var(--border);
+      background: #f9f9f9;
+    }
+    #search {
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      outline: none;
+    }
+    .barang-list {
+      max-height: 45vh;
+      overflow-y: auto;
+      padding: 0 15px;
+    }
+    .barang {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .barang input[type="checkbox"] {
+      margin-right: 12px;
+      transform: scale(1.2);
+    }
+    .barang .info {
+      flex: 1;
+      min-width: 200px;
+    }
+    .barang .nama {
+      font-weight: 600;
+      font-size: 16px;
+    }
+    .barang .satuan {
+      color: #666;
+      font-size: 14px;
+      margin-top: 2px;
+    }
+    .barang .inputs {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+      width: 100%;
+    }
+    .barang input[type="number"] {
+      width: 90px;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      text-align: center;
+      font-size: 15px;
+    }
+    .barang input[type="text"] {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .btn-group {
+      padding: 20px;
+      text-align: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+    button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      font-size: 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      flex: 1;
+      min-width: 140px;
+    }
+    button:hover:not(:disabled) { background: #1b5e20; }
+    button:disabled {
+      background: #cccccc;
+      cursor: not-allowed;
+    }
+    #hasil {
+      padding: 20px;
+      display: none;
+      border-top: 1px solid var(--border);
+    }
+    .item-pesan {
+      padding: 8px 0;
+      display: flex;
+      justify-content: space-between;
+    }
+    .catatan {
+      font-style: italic;
+      color: #555;
+      font-size: 14px;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white; }
+      .container { box-shadow: none; border-radius: 0; }
+      #hasil { display: block !important; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>🥦 Pemesanan Sayur - Data Anda</h1>
+  </header>
+
+  <div class="info-pemesan no-print">
+    <input type="text" id="nama-pemesan" placeholder="👤 Nama Pemesan / Pelanggan" autocomplete="name">
+    <input type="text" id="lokasi" placeholder="📍 Lokasi Pengiriman (opsional)">
+  </div>
+
+  <div class="search-box no-print">
+    <input type="text" id="search" placeholder="🔍 Cari sayur (misal: bayam, cabai...)">
+  </div>
+
+  <div class="barang-list" id="daftar-barang">
+    <!-- Daftar sayur akan di-generate di sini -->
+  </div>
+
+  <div class="btn-group no-print">
+    <button onclick="tampilkanPesanan()">Tampilkan Pesanan</button>
+    <button onclick="exportKeCSV()" id="btn-csv" disabled>💾 Export CSV</button>
+    <button onclick="kirimKeGoogleSheets()" id="btn-google" disabled>📤 Kirim ke Google Sheets</button>
+    <button onclick="window.print()" id="btn-cetak" disabled>🖨️ Cetak</button>
+    <button onclick="importDaftarSayur()">📥 Impor Daftar (Admin)</button>
+  </div>
+
+  <div id="hasil"></div>
+</div>
+
+<script>
+  // 🔑 GANTI DENGAN WEB APP URL DARI GOOGLE APPS SCRIPT
+  const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/GANTI_DENGAN_WEB_APP_URL/exec";
+  
+  // 🔐 Password admin untuk impor
+  const ADMIN_PASSWORD = "sayur123";
+
+  // Data awal (dari file syr.xlsx)
+  let daftarBarang = [
+    {"nama":"alpukat","satuan":"KG"},
+    {"nama":"anggur merah","satuan":"KG"},
+    {"nama":"anggur hijau","satuan":"KG"},
+    {"nama":"ajinomoto 1000 gr","satuan":"KG"},
+    {"nama":"akar teratai","satuan":"KG"},
+    {"nama":"apel fuji","satuan":"KG"},
+    {"nama":"apel merah","satuan":"KG"},
+    {"nama":"apel malang","satuan":"KG"},
+    {"nama":"asem jawa","satuan":"PCS"},
+    {"nama":"asem muda","satuan":"KG"},
+    {"nama":"asem kandis","satuan":"KG"},
+    {"nama":"asparagus fresh","satuan":"KG"},
+    {"nama":"asparagus kaleng","satuan":"CAN"},
+    {"nama":"ati ayam bersih","satuan":"KG"},
+    {"nama":"bawang merah kulit","satuan":"KG"},
+    {"nama":"bawang merah kupas","satuan":"KG"},
+    {"nama":"bawang merah giling","satuan":"KG"},
+    {"nama":"bawang merah iris","satuan":"KG"},
+    {"nama":"bawang putih banci","satuan":"KG"},
+    {"nama":"bawang putih  kating","satuan":"KG"},
+    {"nama":"bawang putih kupas","satuan":"KG"},
+    {"nama":"bawang putih giling","satuan":"KG"},
+    {"nama":"bawang goreng gread a","satuan":"KG"},
+    {"nama":"bawang goreng gread c","satuan":"KG"},
+    {"nama":"bawang bombay","satuan":"KG"},
+    {"nama":"bawang lukio","satuan":"KG"},
+    {"nama":"bangkuang","satuan":"KG"},
+    {"nama":"bayam","satuan":"KG"},
+    {"nama":"baby buncis","satuan":"KG"},
+    {"nama":"baby kailan","satuan":"KG"},
+    {"nama":"belimbing waluh","satuan":"KG"},
+    {"nama":"belimbing buah","satuan":"KG"},
+    {"nama":"beras pulen bmw","satuan":"KG"},
+    {"nama":"beras pulen 50 kg","satuan":"KRG"},
+    {"nama":"beras  rojolele","satuan":"KG"},
+    {"nama":"beras pera","satuan":"KG"},
+    {"nama":"beras ketan hitam","satuan":"KG"},
+    {"nama":"beras ketan putih","satuan":"KG"},
+    {"nama":"bihun jagung tanam","satuan":"PCS"},
+    {"nama":"bihun super aaa 500 gr","satuan":"PCS"},
+    {"nama":"brokoli lokal","satuan":"KG"},
+    {"nama":"brokoli potong batang","satuan":"KG"},
+    {"nama":"brokoli import","satuan":"KG"},
+    {"nama":"buncis besar","satuan":"KG"},
+    {"nama":"bumbu pecel sinti","satuan":"PCS"},
+    {"nama":"buavita 275 ml","satuan":"PCS"},
+    {"nama":"cabe hijau besar","satuan":"KG"},
+    {"nama":"cabe merah besar","satuan":"KG"},
+    {"nama":"cabe kriting hijau","satuan":"KG"},
+    {"nama":"cabe kriting merah","satuan":"KG"},
+    {"nama":"cabe rawit hijau","satuan":"KG"},
+    {"nama":"cabe rawit merah","satuan":"KG"},
+    {"nama":"cabe kering tw","satuan":"KG"},
+    {"nama":"cabe kering kriting tangkai","satuan":"KG"},
+    {"nama":"cabe kering kriting bersih","satuan":"KG"},
+    {"nama":"cabe kering rawit ","satuan":"KG"},
+    {"nama":"caisim/sawi ijo","satuan":"KG"},
+    {"nama":"caimio / ceciwis","satuan":"KG"},
+    {"nama":"cakwe","satuan":"PCS"},
+    {"nama":"cendol","satuan":"PCS"},
+    {"nama":"cengkeh","satuan":"KG"},
+    {"nama":"choco cround curah","satuan":"BALL"},
+    {"nama":"choco flaxes 500 gr","satuan":"PCS"},
+    {"nama":"ceker ayam bersih","satuan":"KG"},
+    {"nama":"cincau hijau","satuan":"KG"},
+    {"nama":"cincau hitam","satuan":"KG"},
+    {"nama":"cincau merah","satuan":"KG"},
+    {"nama":"cincau","satuan":"PCS"},
+    {"nama":"cuka dixi besar","satuan":"BTL"},
+    {"nama":"daun bawang besar","satuan":"KG"},
+    {"nama":"daun bawang kecil","satuan":"KG"},
+    {"nama":"daun bawang son","satuan":"KG"},
+    {"nama":"daun jeruk","satuan":"KG"},
+    {"nama":"daun kemangi","satuan":"KG"},
+    {"nama":"daun ketumbar/wansui","satuan":"KG"},
+    {"nama":"daun mint","satuan":"KG"},
+    {"nama":"daun melinjo","satuan":"KG"},
+    {"nama":"daun pandan","satuan":"KG"},
+    {"nama":"daun pisang","satuan":"IKAT"},
+    {"nama":"daun pokpohan","satuan":"IKAT"},
+    {"nama":"daun pasly","satuan":"KG"},
+    {"nama":"daun singkong","satuan":"KG"},
+    {"nama":"daun sledri","satuan":"KG"},
+    {"nama":"daun sledri potong akar","satuan":"KG"},
+    {"nama":"emping","satuan":"KG"},
+    {"nama":"ebi  daging","satuan":"KG"},
+    {"nama":"fumak","satuan":"KG"},
+    {"nama":"garam refina 500 gr","satuan":"PCS"},
+    {"nama":"garam dolpin 500 gr","satuan":"PCS"},
+    {"nama":"garam biasa","satuan":"PCS"},
+    {"nama":"garam kasar","satuan":"KG"},
+    {"nama":"garam bata isi 12","satuan":"PACK"},
+    {"nama":"genjer","satuan":"KG"},
+    {"nama":"gundur","satuan":"KG"},
+    {"nama":"gula pasir gmp curah","satuan":"KG"},
+    {"nama":"gula pasir premium gmp","satuan":"PACK"},
+    {"nama":"gula pasir rose brand","satuan":"PACK"},
+    {"nama":"gulaku","satuan":"PACK"},
+    {"nama":"ikan asin bulu ayam","satuan":"KG"},
+    {"nama":"ikan asin kapasan","satuan":"KG"},
+    {"nama":"ikan asin cumi","satuan":"KG"},
+    {"nama":"ikan teri medan","satuan":"KG"},
+    {"nama":"ikan teri jengki","satuan":"KG"},
+    {"nama":"ikan lele","satuan":"KG"},
+    {"nama":"ikan mujaer","satuan":"KG"},
+    {"nama":"ikan cumi fresh besar","satuan":"KG"},
+    {"nama":"ikan cumi fresh sedang","satuan":"KG"},
+    {"nama":"ikan cumi fresh kecil","satuan":"KG"},
+    {"nama":"jagung manis kulit","satuan":"KG"},
+    {"nama":"jagung manis kupas kulit","satuan":"KG"},
+    {"nama":"jagung pop cron","satuan":"KG"},
+    {"nama":"jagung manis pipil ","satuan":"KG"},
+    {"nama":"jagung putren kulit","satuan":"KG"},
+    {"nama":"jagung putren kupas kulit","satuan":"KG"},
+    {"nama":"jamur champign","satuan":"KG"},
+    {"nama":"jamur inoki","satuan":"PCS"},
+    {"nama":"jamur merang","satuan":"KG"},
+    {"nama":"jamur kuping kering","satuan":"KG"},
+    {"nama":"jamur kuping basah","satuan":"KG"},
+    {"nama":"jamur shitake basah","satuan":"KG"},
+    {"nama":"jamur shitake kering","satuan":"KG"},
+    {"nama":"jamur shimeji putih","satuan":"PACK"},
+    {"nama":"jamur shimeji coklat","satuan":"PACK"},
+    {"nama":"jambu air","satuan":"KG"},
+    {"nama":"jambu merah","satuan":"KG"},
+    {"nama":"jeruk lemon lokal","satuan":"KG"},
+    {"nama":"jeruk lemon import","satuan":"KG"},
+    {"nama":"jeruk limo","satuan":"KG"},
+    {"nama":"jeruk nipis","satuan":"KG"},
+    {"nama":"jeruk medan manis","satuan":"KG"},
+    {"nama":"jeruk jeruk mandarin","satuan":"KG"},
+    {"nama":"jeruk peres","satuan":"KG"},
+    {"nama":"jeruk sunkis","satuan":"KG"},
+    {"nama":"jeruk santang","satuan":"KG"},
+    {"nama":"jengkol","satuan":"KG"},
+    {"nama":"jinten","satuan":"KG"},
+    {"nama":"kailan batang besar","satuan":"KG"},
+    {"nama":"kailan hongkong","satuan":"KG"},
+    {"nama":"kacang panjang","satuan":"KG"},
+    {"nama":"kacang tanah kulit ari","satuan":"KG"},
+    {"nama":"kacang tanah kupas","satuan":"KG"},
+    {"nama":"kacang mede","satuan":"KG"},
+    {"nama":"kacang hijau","satuan":"KG"},
+    {"nama":"kangkung","satuan":"IKAT"},
+    {"nama":"kangkung","satuan":"KG"},
+    {"nama":"kapri lokal","satuan":"KG"},
+    {"nama":"kapri import","satuan":"KG"},
+    {"nama":"kapolaga jawa lokal","satuan":"KG"},
+    {"nama":"kapolaga hijau india","satuan":"KG"},
+    {"nama":"kemiri pecahan","satuan":"KG"},
+    {"nama":"kemiri bulat","satuan":"KG"},
+    {"nama":"kecap bango 520 gr","satuan":"PCS"},
+    {"nama":"kecap bango 6,2 kg","satuan":"DGN"},
+    {"nama":"kecap abc","satuan":"DGN"},
+    {"nama":"kecap asin angsa","satuan":"BTL"},
+    {"nama":"keju procis 2 kg","satuan":"PCS"},
+    {"nama":"kopi kapal api 385 gr","satuan":"PCS"},
+    {"nama":"kembaang kol ","satuan":"KG"},
+    {"nama":"ketumbar biji","satuan":"KG"},
+    {"nama":"ketumbar halus","satuan":"KG"},
+    {"nama":"kentang besar","satuan":"KG"},
+    {"nama":"kentang kecil","satuan":"KG"},
+    {"nama":"kentang rendang","satuan":"KG"},
+    {"nama":"kencur","satuan":"KG"},
+    {"nama":"kelapa muda","satuan":"BTR"},
+    {"nama":"kelapa muda kerok","satuan":"BTR"},
+    {"nama":"kelapa parut","satuan":"BTR"},
+    {"nama":"kecombrang bunga","satuan":"KG"},
+    {"nama":"kecombrang batang","satuan":"KG"},
+    {"nama":"ketupat","satuan":"KG"},
+    {"nama":"kedelai mentah","satuan":"KG"},
+    {"nama":"kedelai matang","satuan":"KG"},
+    {"nama":"kepiting kaleng","satuan":"CAN"},
+    {"nama":"kerang ijo kupas","satuan":"KG"},
+    {"nama":"kol putih","satuan":"KG"},
+    {"nama":"kol ungu","satuan":"KG"},
+    {"nama":"kucai","satuan":"KG"},
+    {"nama":"kunyit","satuan":"KG"},
+    {"nama":"krupuk bawang","satuan":"KG"},
+    {"nama":"krupuk ikan","satuan":"KG"},
+    {"nama":"krupuk udang besar","satuan":"KG"},
+    {"nama":"krupuk udang mete","satuan":"KG"},
+    {"nama":"krupuk kulit","satuan":"KG"},
+    {"nama":"kedondong","satuan":"KG"},
+    {"nama":"kwetio","satuan":"PCS"},
+    {"nama":"knor ayam rostip","satuan":"KG"},
+    {"nama":"knor ayam sesonic","satuan":"KG"},
+    {"nama":"kluwek","satuan":"KG"},
+    {"nama":"kulit lumpia","satuan":"PACK"},
+    {"nama":"kulit pangsit","satuan":"PACK"},
+    {"nama":"labu air","satuan":"KG"},
+    {"nama":"labu siem","satuan":"KG"},
+    {"nama":"labu parang","satuan":"KG"},
+    {"nama":"langkuas","satuan":"KG"},
+    {"nama":"langkuas giling","satuan":"KG"},
+    {"nama":"lobak putih","satuan":"KG"},
+    {"nama":"lobak merah","satuan":"KG"},
+    {"nama":"lontong","satuan":"KG"},
+    {"nama":"la fonte sphagety","satuan":"PACK"},
+    {"nama":"la fonte fucilly","satuan":"PACK"},
+    {"nama":"la fonte fethucini","satuan":"PACK"},
+    {"nama":"lada putih biji","satuan":"KG"},
+    {"nama":"lada hitam biji","satuan":"KG"},
+    {"nama":"lada putih  halus","satuan":"KG"},
+    {"nama":"lada hitam halus","satuan":"KG"},
+    {"nama":"mangga muda","satuan":"KG"},
+    {"nama":"mangga harum manis","satuan":"KG"},
+    {"nama":"mangga indramayu","satuan":"KG"},
+    {"nama":"melon","satuan":"KG"},
+    {"nama":"maizena 1000 gr","satuan":"PACK"},
+    {"nama":"mayonaise maestro 1000 gr","satuan":"PACK"},
+    {"nama":"mentega curah","satuan":"KG"},
+    {"nama":"minyak bimoli ","satuan":"DGN"},
+    {"nama":"mie telor  3 ayam","satuan":"DUS"},
+    {"nama":"mie telor atom  bulan","satuan":"DUS"},
+    {"nama":"minyak wijen cap panda","satuan":"BTL"},
+    {"nama":"nanas palembang","satuan":"BUAH"},
+    {"nama":"nanas palembang ","satuan":"KG"},
+    {"nama":"nanas palembang kupas","satuan":"KG"},
+    {"nama":"nanas madu sunpride","satuan":"KG"},
+    {"nama":"nanas madu lokal","satuan":"KG"},
+    {"nama":"nangka muda","satuan":"KG"},
+    {"nama":"nangka matang manis","satuan":"KG"},
+    {"nama":"nata de coco","satuan":"KG"},
+    {"nama":"oncom","satuan":"PAPAN"},
+    {"nama":"pakcoy","satuan":"KG"},
+    {"nama":"pare","satuan":"KG"},
+    {"nama":"paprika hijau","satuan":"KG"},
+    {"nama":"paprika merah","satuan":"KG"},
+    {"nama":"paprika kuning","satuan":"KG"},
+    {"nama":"pepaya muda","satuan":"KG"},
+    {"nama":"pepaya california","satuan":"KG"},
+    {"nama":"pisang kepok","satuan":"SSR"},
+    {"nama":"pisang tanduk","satuan":"SSR"},
+    {"nama":"pisang ambon","satuan":"SSR"},
+    {"nama":"pisang uli","satuan":"SSR"},
+    {"nama":"pisang sunpride","satuan":"KG"},
+    {"nama":"pisang lampung","satuan":"SSR"},
+    {"nama":"puding nutrjel","satuan":"PCS"},
+    {"nama":"rumput laut","satuan":"KG"},
+    {"nama":"sawi asin","satuan":"KG"},
+    {"nama":"sawi putih","satuan":"KG"},
+    {"nama":"sawi ijo","satuan":"KG"},
+    {"nama":"salak pondoh","satuan":"KG"},
+    {"nama":"sayur asem","satuan":"BKS"},
+    {"nama":"sayur sop","satuan":"BKS"},
+    {"nama":"sayur lodeh","satuan":"BKS"},
+    {"nama":"selada kriting","satuan":"KG"},
+    {"nama":"selada romane","satuan":"KG"},
+    {"nama":"selada letus head","satuan":"KG"},
+    {"nama":"semangka merah non biji","satuan":"KG"},
+    {"nama":"selai norin 250 ml","satuan":"CAN"},
+    {"nama":"singkong","satuan":"KG"},
+    {"nama":"susu uht diamon 1 lt","satuan":"PCS"},
+    {"nama":"susu carnation","satuan":"CAN"},
+    {"nama":"sirop marjan","satuan":"BTL"},
+    {"nama":"sendok garpu plastik set","satuan":"PCS"},
+    {"nama":"tahu pong ","satuan":"PACK"},
+    {"nama":"tahu putih","satuan":"PCS"},
+    {"nama":"tahu putih susu isi 10","satuan":"PACK"},
+    {"nama":"tahu kuning isi 10","satuan":"PACK"},
+    {"nama":"terong lalap bulat","satuan":"KG"},
+    {"nama":"teri jengki","satuan":"KG"},
+    {"nama":"teri medan","satuan":"KG"},
+    {"nama":"timun lokal","satuan":"KG"},
+    {"nama":"timun jepang","satuan":"KG"},
+    {"nama":"toge","satuan":"KG"},
+    {"nama":"tomat merah","satuan":"KG"},
+    {"nama":"tomat ijo","satuan":"KG"},
+    {"nama":"tomat cerry","satuan":"KG"},
+    {"nama":"tepung beras rose brand","satuan":" PCS"},
+    {"nama":"tepung ketan rose brand","satuan":"PCS"},
+    {"nama":"terigu curah segitiga","satuan":"KG"},
+    {"nama":"terigu segitiga biru","satuan":"KG"},
+    {"nama":"terigu segitiga biru 25 kg","satuan":"KRG"},
+    {"nama":"telor ayam negri","satuan":"KG"},
+    {"nama":"telor ayam kampung","satuan":"PCS"},
+    {"nama":"telor puyuh","satuan":"KG"},
+    {"nama":"telor asin matang","satuan":"BUTIR"},
+    {"nama":"telor asin mentah","satuan":"BUTIR"},
+    {"nama":"tepung panir","satuan":"KG"},
+    {"nama":"tepung sagu tani 500 gr","satuan":"PCS"},
+    {"nama":"tepung sagu gunung","satuan":"PCS"},
+    {"nama":"tepung sagu curah gunung","satuan":"KG"},
+    {"nama":"ubi merah","satuan":"KG"},
+    {"nama":"ubi ungu","satuan":"KG"},
+    {"nama":"uc 1000 ","satuan":"BTL"},
+    {"nama":"wortel lokal","satuan":"KG"},
+    {"nama":"wortel brastagi","satuan":"KG"},
+    {"nama":"yakult","satuan":"PCS"},
+    {"nama":"ayam utuh fresh ","satuan":"KG"},
+    {"nama":"ayam dada filet frozen","satuan":"KG"},
+    {"nama":"ayam paha filet pfrozen","satuan":"KG"},
+    {"nama":"baso ikan athien 50","satuan":"KG"},
+    {"nama":"baso sapi sumber selera 50","satuan":"KG"},
+    {"nama":"baso tahu","satuan":"PACK"},
+    {"nama":"cireng kripsi shasa","satuan":"PACK"},
+    {"nama":"cidea chikuwa 500 gr","satuan":"PACK"},
+    {"nama":"cidea crab stik","satuan":"PACK"},
+    {"nama":"cidea duo twister","satuan":"PACK"},
+    {"nama":"cidea dumpling chesse","satuan":"PACK"},
+    {"nama":"cidea dumpling chiken","satuan":"PACK"},
+    {"nama":"cidea egg roll","satuan":"PACK"},
+    {"nama":"cidea egg kado","satuan":"PACK"},
+    {"nama":"cidea fish roll 500 gr","satuan":"PACK"},
+    {"nama":"cidea fish roll 1000 gr","satuan":"PACK"},
+    {"nama":"cidea fish cake singapur","satuan":"PACK"},
+    {"nama":"cidea flower twister","satuan":"PACK"},
+    {"nama":"cidea seafood tofu","satuan":"PACK"},
+    {"nama":"chiken nugget belafood 1 kg","satuan":"PACK"},
+    {"nama":"daging slice teriyaki","satuan":"KG"},
+    {"nama":"donat singkong","satuan":"PACK"},
+    {"nama":"donat ubi ungu","satuan":"PACK"},
+    {"nama":"donat pelangi","satuan":"PACK"},
+    {"nama":"dori premium","satuan":"KG"},
+    {"nama":"ebi furai bumifood","satuan":"PACK"},
+    {"nama":"kaki naga","satuan":"PACK"},
+    {"nama":"kentang beku ","satuan":"PACK"},
+    {"nama":"kentang beku golden farm","satuan":"KG"},
+    {"nama":"mix vegatable frozenland","satuan":"PACK"},
+    {"nama":"mix vegatables golden fram","satuan":"PACK"},
+    {"nama":"mozreng","satuan":"PACK"},
+    {"nama":"pempe","satuan":"PACK"},
+    {"nama":"sosis ayam belafood 500 gr","satuan":"PACK"},
+    {"nama":"sosis sapi cham 375 gr","satuan":"PACK"},
+    {"nama":"smoke beef delimax 200 gr","satuan":"PACK"},
+    {"nama":"spring roll bumifood","satuan":"PACK"},
+    {"nama":"siomay fiesta 900 gr","satuan":"PACK"},
+    {"nama":"siomay prima 500 gr","satuan":"PACK"},
+    {"nama":"singkong frozen thailad","satuan":"PACK"},
+    {"nama":"pisang coklat lumer","satuan":"PACK"},
+    {"nama":"pacar cina matang","satuan":"PCS"},
+    {"nama":"smoke beef yona","satuan":"PACK"},
+    {"nama":"ampyang sagon","satuan":"BALL"},
+    {"nama":"kacang mix","satuan":"BALL"},
+    {"nama":"keripik singkong","satuan":"BALL"},
+    {"nama":"kue bidaran manis","satuan":"BALL"},
+    {"nama":"kue keciput wijen stik","satuan":"BALL"},
+    {"nama":"kue kuping gajah","satuan":"BALL"},
+    {"nama":"macaroni pedas","satuan":"BALL"},
+    {"nama":"choco croun curah","satuan":"BALL"},
+    {"nama":"bakpao mini ","satuan":"PACK"},
+    {"nama":"bumbu petis udang","satuan":"PACK"},
+    {"nama":"tempe","satuan":"PAPAN"},
+    {"nama":"tempe mendoan","satuan":"PACK"},
+    {"nama":"mie hokkian","satuan":"KG"},
+    {"nama":"tuna kaleng","satuan":"CAN"},
+    {"nama":"kikil sapi","satuan":"KG"},
+    {"nama":"bumbu sinti","satuan":"PACK"},
+    {"nama":"bumbu sinti 100 gr","satuan":"PACK"},
+    {"nama":"oreo","satuan":"PACK"},
+    {"nama":"ikan selar","satuan":"KG"},
+    {"nama":"mie hokkian","satuan":"PACK"},
+    {"nama":"mie 1001","satuan":"PACK"},
+    {"nama":"mie kuning","satuan":"PACK"},
+    {"nama":"daun kenikir","satuan":"KG"},
+    {"nama":"daun basil","satuan":"KG"},
+    {"nama":"tempe ","satuan":"PPN"},
+    {"nama":"tempe mendoan","satuan":"PACK"},
+    {"nama":"beef patty","satuan":"PACK"},
+    {"nama":"saos sambal abc","satuan":"JGN"},
+    {"nama":"saos tomat abc","satuan":"JGN"},
+    {"nama":"saos sambel delmonte","satuan":"JGN"},
+    {"nama":"refil sambal delmonte","satuan":"PACK"},
+    {"nama":"saos tomat delmonte","satuan":"JGN"}
+  ];
+
+  let pesananSaatIni = [];
+  const container = document.getElementById('daftar-barang');
+
+  function renderBarang(filter = '') {
+    container.innerHTML = '';
+    const filtered = daftarBarang.filter(b =>
+      b.nama.toLowerCase().includes(filter.toLowerCase())
+    );
+
+    filtered.forEach((barang, index) => {
+      const div = document.createElement('div');
+      div.className = 'barang';
+      div.innerHTML = `
+        <input type="checkbox" id="cb-${index}">
+        <div class="info">
+          <div class="nama">${barang.nama}</div>
+          <div class="satuan">Satuan: ${barang.satuan}</div>
+        </div>
+        <div class="inputs">
+          <input type="number" id="qty-${index}" min="0.1" step="0.1" value="1" disabled placeholder="Jumlah">
+          <input type="text" id="note-${index}" placeholder="Catatan (opsional)" disabled>
+        </div>
+      `;
+      container.appendChild(div);
+
+      document.getElementById(`cb-${index}`).addEventListener('change', function() {
+        document.getElementById(`qty-${index}`).disabled = !this.checked;
+        document.getElementById(`note-${index}`).disabled = !this.checked;
+        if (!this.checked) document.getElementById(`note-${index}`).value = '';
+      });
+    });
+  }
+
+  document.getElementById('search').addEventListener('input', function() {
+    renderBarang(this.value);
+  });
+
+  function tampilkanPesanan() {
+    const namaPemesan = document.getElementById('nama-pemesan').value.trim();
+    if (!namaPemesan) {
+      alert("⚠️ Masukkan nama pemesan!");
+      return;
+    }
+
+    pesananSaatIni = [];
+    daftarBarang.forEach((barang, index) => {
+      if (document.getElementById(`cb-${index}`)?.checked) {
+        const qty = parseFloat(document.getElementById(`qty-${index}`)?.value) || 0;
+        const catatan = document.getElementById(`note-${index}`)?.value.trim() || '';
+        if (qty > 0) {
+          pesananSaatIni.push({
+            nama: barang.nama,
+            satuan: barang.satuan,
+            jumlah: qty,
+            catatan: catatan
+          });
+        }
+      }
+    });
+
+    const btnCSV = document.getElementById('btn-csv');
+    const btnGoogle = document.getElementById('btn-google');
+    const btnCetak = document.getElementById('btn-cetak');
+
+    if (pesananSaatIni.length === 0) {
+      alert("Pilih minimal satu sayur!");
+      btnCSV.disabled = true;
+      btnGoogle.disabled = true;
+      btnCetak.disabled = true;
+      return;
+    }
+
+    let html = `<h2>📋 Pesanan untuk: ${namaPemesan}</h2>`;
+    if (document.getElementById('lokasi').value.trim()) {
+      html += `<p><strong>📍 Lokasi:</strong> ${document.getElementById('lokasi').value.trim()}</p>`;
+    }
+    pesananSaatIni.forEach(p => {
+      html += `<div class="item-pesan">
+        <div>
+          <div>${p.nama}</div>
+          ${p.catatan ? `<div class="catatan">Catatan: ${p.catatan}</div>` : ''}
+        </div>
+        <div>${p.jumlah} ${p.satuan}</div>
+      </div>`;
+    });
+    document.getElementById('hasil').innerHTML = html;
+    document.getElementById('hasil').style.display = 'block';
+    btnCSV.disabled = false;
+    btnGoogle.disabled = false;
+    btnCetak.disabled = false;
+  }
+
+  function exportKeCSV() {
+    if (pesananSaatIni.length === 0) return;
+    const namaPemesan = document.getElementById('nama-pemesan').value.trim();
+    const lokasi = document.getElementById('lokasi').value.trim();
+    
+    let csv = 'Nama Pemesan,Lokasi,Nama Barang,Satuan,Jumlah,Catatan\n';
+    pesananSaatIni.forEach(p => {
+      const namaP = `"${namaPemesan.replace(/"/g, '""')}"`;
+      const lok = `"${lokasi.replace(/"/g, '""')}"`;
+      const namaB = `"${p.nama.replace(/"/g, '""')}"`;
+      const catatan = `"${(p.catatan || '').replace(/"/g, '""')}"`;
+      csv += `${namaP},${lok},${namaB},${p.satuan},${p.jumlah},${catatan}\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pesanan_${namaPemesan}_${new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  async function kirimKeGoogleSheets() {
+    if (pesananSaatIni.length === 0) return;
+    
+    if (GOOGLE_SHEET_URL.includes("https://script.google.com/macros/s/AKfycbxQOmPMgxJK7PwnOA5RnjMRtGIgdr0XH28S6s9I_2n4I4E31AM0bg2uqGZO6RAjb0Vwhg/exec")) {
+      alert("❌ Belum setup Google Sheets!\n\n1. Setup Google Apps Script\n2. Ganti URL di kode HTML");
+      return;
+    }
+
+    const data = {
+      nama_pemesan: document.getElementById('nama-pemesan').value.trim(),
+      lokasi: document.getElementById('lokasi').value.trim(),
+      pesanan: pesananSaatIni
+    };
+
+    try {
+      await fetch(GOOGLE_SHEET_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      alert("✅ Pesanan berhasil dikirim ke Google Sheets!");
+    } catch (err) {
+      alert("❌ Gagal mengirim. Pastikan internet aktif.");
+      console.error(err);
+    }
+  }
+
+  function importDaftarSayur() {
+    const password = prompt("🔐 Masukkan password admin:");
+    if (!password) return;
+    if (password !== ADMIN_PASSWORD) {
+      alert("❌ Password salah!");
+      return;
+    }
+
+    const template = `Nama Barang,Satuan\n`;
+    daftarBarang.forEach(b => {
+      template += `"${b.nama}",${b.satuan}\n`;
+    });
+
+    const blob = new Blob([template], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'daftar_sayur_template.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    setTimeout(() => {
+      alert("📁 Template CSV telah didownload.\nIsi dengan data baru, lalu upload kembali.");
+      
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.csv';
+      input.onchange = e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const lines = ev.target.result.split('\n').filter(line => line.trim());
+          const newDaftar = [];
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(',');
+            if (cols.length >= 2) {
+              const nama = cols[0].trim().replace(/^"(.*)"$/, '$1');
+              const satuan = cols[1].trim().replace(/^"(.*)"$/, '$1');
+              if (nama && satuan) newDaftar.push({ nama, satuan });
+            }
+          }
+          if (newDaftar.length > 0) {
+            daftarBarang = newDaftar;
+            renderBarang(document.getElementById('search').value);
+            alert(`✅ Berhasil mengimpor ${newDaftar.length} item!`);
+          } else {
+            alert("❌ Format CSV tidak valid.");
+          }
+        };
+        reader.readAsText(file);
+      };
+      input.click();
+    }, 300);
+  }
+
+  renderBarang();
+</script>
+
+</body>
+</html>
